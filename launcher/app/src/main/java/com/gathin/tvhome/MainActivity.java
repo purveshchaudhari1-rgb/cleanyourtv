@@ -1874,6 +1874,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
         glassCardW = card.getWidth();
         glassCardRect.set(r);
+        // Let the wallpaper drift gently toward the newly focused tile.
+        if (wallpaperPlayer != null && root.getWidth() > 0 && root.getHeight() > 0) {
+            float parallaxX = (r.exactCenterX() - root.getWidth() / 2f) / (root.getWidth() / 2f);
+            float parallaxY = (r.exactCenterY() - root.getHeight() / 2f) / (root.getHeight() / 2f);
+            wallpaperPlayer.parallax(parallaxX, parallaxY);
+        }
         glassTargetX = x;
         glassTargetY = y;
         // Cinematic shelf: the highlight glows in the dock app's colour, plain white in the grid (and on the dock with
