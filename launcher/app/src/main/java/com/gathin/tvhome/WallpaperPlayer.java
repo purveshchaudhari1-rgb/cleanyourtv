@@ -255,6 +255,25 @@ final class WallpaperPlayer {
         holder.animate().alpha(away ? 0f : 1f).setDuration(away ? 150 : 300).start();
     }
 
+    /**
+     * A small, focus-following parallax on the home wallpaper. The image is overscanned so moving it
+     * never exposes an empty edge. Coordinates are normalized to the root's centre.
+     */
+    void parallax(float focusX, float focusY) {
+        if (image.getParent() == null || width <= 0 || height <= 0) return;
+        float x = Math.max(-1f, Math.min(1f, focusX));
+        float y = Math.max(-1f, Math.min(1f, focusY));
+        image.setScaleX(1.08f);
+        image.setScaleY(1.08f);
+        image.animate().cancel();
+        image.animate()
+                .translationX(-x * width * 0.025f)
+                .translationY(-y * height * 0.025f)
+                .setDuration(260)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f))
+                .start();
+    }
+
     /** The displayed picture's name, faded across a change; a picture without a name hides the caption. */
     private void showCaption(boolean fade) {
         if (caption == null) return;
