@@ -14,6 +14,8 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.SeekBar;
+import androidx.recyclerview.widget.RecyclerView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -39,6 +41,8 @@ final class HomeWidgets {
     private final float d;
     private TextView weatherText;
     private TextView noteText;
+    private View weatherCard;
+    private View noteCard;
 
     private HomeWidgets(Activity activity, FrameLayout root) {
         this.activity = activity;
@@ -51,6 +55,18 @@ final class HomeWidgets {
         widgets.addWeather();
         widgets.addNotes();
         widgets.refreshWeather();
+        RecyclerView grid = activity.findViewById(R.id.grid);
+        if (grid != null) {
+            Runnable syncScroll = () -> {
+                float y = -grid.computeVerticalScrollOffset();
+                if (widgets.weatherCard != null) widgets.weatherCard.setTranslationY(y);
+                if (widgets.noteCard != null) widgets.noteCard.setTranslationY(y);
+            };
+            grid.addOnScrollListener(new RecyclerView.OnScrollListener() {
+                @Override public void onScrolled(RecyclerView rv, int dx, int dy) { syncScroll.run(); }
+            });
+            grid.post(syncScroll);
+        }
     }
 
     private int dp(float v) { return (int) (v * d + 0.5f); }
@@ -87,7 +103,11 @@ final class HomeWidgets {
         card.addView(heading);
         card.addView(weatherText);
 
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(260), ViewGroup.LayoutParams.WRAP_CONTENT,
+        weatherCard = card;
+        card.setOnLongClickListener(v -> { showSizeDialog(card, "Weather", "weather_width", "weather_height"); return true; });
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+                activity.getSharedPreferences(PREFS, 0).getInt("weather_width", dp(260)),
+                activity.getSharedPreferences(PREFS, 0).getInt("weather_height", dp(116)),
                 Gravity.TOP | Gravity.LEFT);
         p.leftMargin = dp(60);
         p.topMargin = dp(168);
@@ -124,12 +144,51 @@ final class HomeWidgets {
             return false;
         });
 
-        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(292), ViewGroup.LayoutParams.WRAP_CONTENT,
+        noteCard = card;
+        card.setOnLongClickListener(v -> { showSizeDialog(card, "Daily Ideas", "notes_width", "notes_height"); return true; });
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(
+                activity.getSharedPreferences(PREFS, 0).getInt("notes_width", dp(292)),
+                activity.getSharedPreferences(PREFS, 0).getInt("notes_height", dp(112)),
                 Gravity.TOP | Gravity.RIGHT);
         p.rightMargin = dp(60);
         p.topMargin = dp(158);
         root.addView(card, p);
         refreshNote();
+    }
+
+
+    /** Hold OK on either dashboard card to adjust its width and height independently. */
+    private void showSizeDialog(View card, String title, String widthKey, String heightKey) {
+        android.content.SharedPreferences prefs = activity.getSharedPreferences(PREFS, 0);
+        LinearLayout panel = new LinearLayout(activity);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20), dp(8), dp(20), dp(4));
+        int defaultWidth = widthKey.equals("weather_width") ? dp(260) : dp(292);
+        int defaultHeight = widthKey.equals("weather_width") ? dp(116) : dp(112);
+        TextView widthLabel = text("Width", 14, Color.WHITE, true);
+        SeekBar width = new SeekBar(activity);
+        width.setMax(340);
+        width.setProgress(Math.max(0, Math.min(340, (prefs.getInt(widthKey, defaultWidth) / Math.max(1, (int)d)) - 180)));
+        TextView heightLabel = text("Height", 14, Color.WHITE, true);
+        SeekBar height = new SeekBar(activity);
+        height.setMax(260);
+        height.setProgress(Math.max(0, Math.min(260, (prefs.getInt(heightKey, defaultHeight) / Math.max(1, (int)d)) - 100)));
+        panel.addView(widthLabel);
+        panel.addView(width);
+        panel.addView(heightLabel);
+        panel.addView(height);
+        new AlertDialog.Builder(activity).setTitle(title + " card size").setView(panel)
+                .setPositiveButton("Save", (dialog, which) -> {
+                    int w = dp(180 + width.getProgress());
+                    int h = dp(100 + height.getProgress());
+                    prefs.edit().putInt(widthKey, w).putInt(heightKey, h).apply();
+                    ViewGroup.LayoutParams lp = card.getLayoutParams();
+                    lp.width = w;
+                    lp.height = h;
+                    card.setLayoutParams(lp);
+                })
+                .setNeutralButton("History", widthKey.equals("notes_width") ? (dialog, which) -> showHistory() : null)
+                .setNegativeButton("Cancel", null).show();
     }
 
     private String todayKey() {
