@@ -36,7 +36,7 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build release APK
-        run: gradle -p launcher :app:assembleRelease
+        run: gradle -p launcher :app:assembleRelease -PlauncherApplicationId=com.purvesh.cleanyourtv.parallax
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
